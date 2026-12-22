@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why does this bottle change colour?</title>
+<style>
+  body { margin:0; background:#eaf4f7; color:#14323d; font:17px/1.6 "Trebuchet MS", Verdana, sans-serif; }
+  main { max-width:600px; margin:auto; padding:20px; }
+  h1 { font-size:2rem; line-height:1.15; }
+  section { margin:48px 0; }
+  input[type=range] { width:100%; accent-color:#5b2a86; }
+  button { font:inherit; padding:10px 16px; margin:4px 4px 4px 0; border:2px solid #14323d; border-radius:8px; background:#fff; color:#14323d; cursor:pointer; }
+  .bottle { width:130px; height:240px; margin:36px auto 12px; border:5px solid #14323d; border-radius:34px 34px 22px 22px; position:relative; background:#ffb347; }
+  .bottle::before { content:""; position:absolute; width:52px; height:26px; top:-33px; left:34px; background:#14323d; border-radius:6px; }
+  .paint { position:absolute; inset:0; border-radius:28px 28px 17px 17px; background:#5b2a86; transition:opacity .6s ease; }
+  .bar { height:26px; border:2px solid #14323d; border-radius:6px; background:#fff; overflow:hidden; }
+  .bar div { height:100%; width:0; background:#e4572e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Why does this bottle change colour?</h1>
+
+  <section>
+    <h2>Warm it up</h2>
+    <p>Drag the slider. Watch the purple paint.</p>
+    <div class="bottle"><div class="paint" id="paint"></div></div>
+    <input type="range" id="temp" min="5" max="60" step="0.1" value="15" aria-label="Temperature">
+    <p id="tempText"></p>
+    <p>The paint holds tiny capsules of dye. When cool, the dye is coloured. When warm, the mix inside the capsule melts and the dye turns clear, so you see the orange underneath. Cool it and the colour returns.</p>
+  </section>
+
+  <section>
+    <h2>Heat has to get through the wall</h2>
+    <p>Hot water is inside, but the paint is outside the inner wall. Make the wall thicker and pour again.</p>
+    <label>Wall thickness: <b id="mmText"></b>
+      <input type="range" id="mm" min="1" max="5" value="2"></label>
+    <button id="pour">Pour hot water</button>
+    <div class="bar"><div id="heat"></div></div>
+    <p id="pourText">The bar shows heat reaching the paint.</p>
+  </section>
+
+  <section>
+    <h2>Game: mix the reveal</h2>
+    <p id="goal"></p>
+    <button id="hot">Add hot (80°C)</button>
+    <button id="cold">Add cold (10°C)</button>
+    <button id="serve">Serve</button>
+    <p id="cup"></p>
+    <p id="result" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const CHANGE = 31;   // the dye in this example turns clear around 31°C
+
+// 1. Slider: fade the paint out between 26°C and 36°C
+function showTemp() {
+  const t = Number($('temp').value);
+  const clear = Math.min(1, Math.max(0, (t - (CHANGE - 5)) / 10));
+  $('paint').style.opacity = 1 - clear;
+  $('tempText').textContent = t + '°C: ' + (clear === 0 ? 'purple' : clear === 1 ? 'orange' : 'changing…');
+}
+$('temp').oninput = showTemp;
+showTemp();
+
+// 2. Wall: thicker wall = slower heat (simplified model)
+let timer;
+function showMm() { $('mmText').textContent = $('mm').value + ' mm'; }
+$('mm').oninput = showMm;
+showMm();
+$('pour').onclick = () => {
+  clearInterval(timer);
+  const seconds = $('mm').value * 1.5;
+  const start = Date.now();
+  timer = setInterval(() => {
+    const done = Math.min(1, (Date.now() - start) / (seconds * 1000));
+    $('heat').style.width = done * 100 + '%';
+    $('pourText').textContent = done < 1 ? 'Heat is travelling…' : 'The paint changed after ' + seconds + ' s.';
+    if (done === 1) clearInterval(timer);
+  }, 50);
+};
+
+// 3. Game: hit the target temperature by mixing equal cups
+let cups = [], target, score = 0;
+function newRound() {
+  cups = [];
+  target = 20 + Math.floor(Math.random() * 41);   // 20 to 60
+  $('goal').textContent = 'Customer wants water within 4°C of ' + target + '°C. You have 8 cups at most.';
+  drawCup();
+}
+function average() { return cups.reduce((a, b) => a + b, 0) / cups.length; }
+function drawCup() {
+  $('cup').textContent = cups.length ? cups.length + ' cups, now ' + average().toFixed(0) + '°C' : 'Your bottle is empty.';
+}
+function add(t) {
+  if (cups.length < 8) cups.push(t);
+  $('result').textContent = '';
+  drawCup();
+}
+$('hot').onclick = () => add(80);
+$('cold').onclick = () => add(10);
+$('serve').onclick = () => {
+  if (!cups.length) return;
+  const t = average();
+  const win = Math.abs(t - target) <= 4;
+  if (win) score++;
+  $('result').textContent = (win ? 'Nailed it. ' : 'Missed. ') + 'You served ' + t.toFixed(0) + '°C, so the bottle turned ' +
+    (t >= CHANGE ? 'orange' : 'purple') + '. Score: ' + score;
+  newRound();
+};
+newRound();
+</script>
+</body>
+</html>
